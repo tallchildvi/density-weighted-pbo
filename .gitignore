@@ -1,0 +1,62 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Testing, linting, and typing
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Jupyter and Colab
+.ipynb_checkpoints/
+
+# Private datasets, embeddings, and raw artifacts
+# (External or proprietary feature data must never be committed.)
+data/
+raw/
+artifacts/
+results/
+checkpoints/
+*.npy
+*.npz
+*.pt
+*.pth
+*.parquet
+*.feather
+*.arrow
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+*.csv
+*.tsv
+*spotify*
+*embedding*
+
+# LaTeX auxiliary files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
