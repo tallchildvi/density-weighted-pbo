@@ -42,7 +42,6 @@ checkpoints/
 *.csv
 *.tsv
 *spotify*
-*embedding*
 
 # LaTeX auxiliary files
 *.aux
