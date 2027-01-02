@@ -1,5 +1,5 @@
 import numpy as np
-from base import BaseUser
+from .base import BaseUser
 from scipy.special import ndtr
 from typing import Any
 
@@ -9,7 +9,7 @@ def l2_normalize(vectors: np.ndarray) -> np.ndarray:
     return vectors / safe_norms
 
 class LikedArtistsUser(BaseUser):
-    """User utility defined as max exp(gamma * (x^T l - 1)) over liked vectors (songs) L."""
+    """User utility defined as max exp(gamma * (x^T l - 1)) over liked vectors L."""
 
     def __init__(
         self,
@@ -18,10 +18,10 @@ class LikedArtistsUser(BaseUser):
         *,
         gamma: float = 4.0,
         noise_std: float = 0.1,
-        chunck_size: int = 128,
+        chunk_size: int = 128,
     ) -> None:
         if embeddings.ndim != 2:
-            raise ValueError("Expected 2D embeddings, got shape {embeddings.shape}")
+            raise ValueError(f"Expected 2D embeddings, got shape {embeddings.shape}")
         liked_idx = np.unique(np.asarray(liked_indices, dtype=np.int64))
         if liked_idx.size == 0:
             raise ValueError("liked_indices must be non-empty")
@@ -29,21 +29,22 @@ class LikedArtistsUser(BaseUser):
             raise ValueError(f"gamma must be positive, got {gamma}")
         if noise_std < 0.0:
             raise ValueError(f"noise_std must be non-negative, got {noise_std}")
-        self.embeddings = l2_normalize(self.embedding)
-        self.liked_indeces = liked_idx
-        self.liked_set = set(liked_idx.tolist)
-        self.gamma = gamma
-        self.noise_std = noise_std
 
-        liked_vecs = self.embeddings[self.liked_indeces]
+        self.embeddings = l2_normalize(np.asarray(embeddings, dtype=np.float64))
+        self.liked_indices = liked_idx
+        self.liked_set = set(liked_idx.tolist())
+        self.gamma = float(gamma)
+        self.noise_std = float(noise_std)
+
+        # Precompute utilities once for all catalog items using chunked max.
+        liked_vecs = self.embeddings[self.liked_indices]
         best_cos = np.full(self.embeddings.shape[0], -np.inf, dtype=np.float64)
-
-        for start in range(0, len(self.liked_vecs), chunck_size):
-            sims = self.embeddings @ liked_vecs[start : start + chunck_size].T
+        for start in range(0, len(liked_vecs), chunk_size):
+            sims = self.embeddings @ liked_vecs[start : start + chunk_size].T
             best_cos = np.maximum(best_cos, sims.max(axis=1))
         self._scores = np.exp(self.gamma * (best_cos - 1.0))
 
-    def utility(self, indices: np.ndarray) -> np.array:
+    def utility(self, indices: np.ndarray) -> np.ndarray:
         idx = np.asarray(indices, dtype=np.int64)
         return self._scores[idx]
 

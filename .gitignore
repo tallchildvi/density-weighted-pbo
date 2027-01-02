@@ -10,7 +10,7 @@ dist/
 .venv/
 venv/
 env/
-
+script.py
 # Testing, linting, and typing
 .pytest_cache/
 .ruff_cache/
