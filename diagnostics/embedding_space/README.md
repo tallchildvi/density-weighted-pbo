@@ -8,6 +8,7 @@ Diagnostic checks for $L_2$-normalized item embeddings on the unit hypersphere $
 - Hyperspherical geometry and isotropy (PCA explained variance spectrum and random-pair cosine distribution)
 - Semantic coherence (same-artist vs. random pairwise cosine similarity)
 - Full-catalog 2D visualization (`openTSNE`, cosine metric, PCA initialization)
+- Density heterogeneity, RBF kernel coverage/conditioning, and cluster-mass skew on the deduplicated 8D catalog
 
 ## 1. Integrity and Alignment
 
@@ -64,3 +65,39 @@ Based on the geometry checks above, **`8D` is selected as the primary embedding 
 - **Genre alignment:** Related genres occupy coherent neighboring regions (e.g., `classical` and `baroque` on the upper left; `hip hop` and `atl hip hop` on the upper right; `album rock` toward the bottom), while broader categories such as `pop` and `dance pop` remain more dispersed.
 - **Audio-feature gradients:** Smooth global gradients appear across `acousticness`, `loudness`, `energy`, and `danceability`, while `valence` and `tempo` form medium-scale local patches. This confirms that the embeddings capture continuous acoustic properties beyond discrete `genre_0` labels alone.
 - **Caveat:** t-SNE is a 2D nonlinear projection that preserves local neighborhoods and does **not** preserve global distances, true ambient density, or relative cluster sizes. It is interpreted qualitatively alongside the quantitative checks above rather than as standalone proof of isotropy.
+
+## 5. Deduplication, Density Heterogeneity, and Kernel Conditioning (`8D`)
+
+After deterministic deduplication on normalized `(artist_0, title)` (preferring higher `track_popularity`, then shorter raw `track_name`, preserving rows with empty keys), the cleaned `8D` catalog contains **`157,308` tracks** (`28,866` duplicates removed; `2,446` empty-key rows preserved; `1` exact vector duplicate remaining).
+
+### Chordal Distance Scale and Consolidation Check
+
+Measured on `50,000` random pairs and `2,000` random query tracks (`seed = 42`):
+
+- **Random-pair chordal distances** `[q05, q25, q50, q75, q95]`: `[0.7024, 1.1444, 1.4085, 1.6146, 1.8124]` (orthogonal reference on $\mathbb{S}^7$: $\sqrt{2} \approx 1.4142$).
+- **BoTorch consolidation check (`consolidate_atol = 1e-4`):** `0 / 2,000` (`0.000%`) tracks have a nearest neighbor closer than `1e-4`.
+- **20-NN chordal radius (`r20`):** `q05 = 0.0842`, `q50 = 0.2148`, `q95 = 0.3497` (**`q95 / q05 = 4.15×`**).
+
+### RBF Kernel Coverage and Conditioning
+
+Mean kernel coverage $\bar{k}(x_i) = \frac{1}{|\mathcal{S}|} \sum_{x_j \in \mathcal{S}} k(x_i, x_j)$ against a `5,000`-track reference sample, and prior RBF kernel spectrum on a `1,000`-track pool (`jitter = 1e-6`):
+
+| Lengthscale $\ell$ | $\bar{k}$ q05 | $\bar{k}$ q50 | $\bar{k}$ q95 | $\bar{k}$ q95/q05 | $\lambda_{\min}$ | $\lambda_{\max}$ | $\kappa(K)$ | off-diag q50 / q95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| 0.45 | 0.0285 | 0.0483 | 0.0870 | **3.05×** | 1.05e-05 | 78.94 | 7.54e+06 | 0.007 / 0.313 |
+| 0.70 | 0.1667 | 0.1961 | 0.2323 | 1.39× | 1.16e-06 | 204.74 | 1.77e+08 | 0.130 / 0.619 |
+| 1.00 | 0.3826 | 0.4134 | 0.4428 | 1.16× | 1.00e-06 | 415.24 | 4.13e+08 | 0.367 / 0.790 |
+
+### Cluster-Mass Skew (`MiniBatchKMeans`, `n_init = 3`, `batch_size = 4,096`)
+
+| $M$ | min | median | max | max/min | Gini | Bottom 10% share | Top 10% share |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 670 | 1,440 | 4,094 | 6.1× | 0.194 | 5.6% | 19.4% |
+| 250 | 177 | 581 | 1,947 | 11.0× | 0.230 | 4.7% | 20.0% |
+| 500 | 70 | 287 | 1,364 | 19.5× | 0.252 | 4.3% | 21.4% |
+
+### Takeaways for DW-EIVR
+
+- The catalog satisfies the **necessary precondition** for density-weighted acquisition: substantial density variation (`r20 q95/q05 = 4.15×`; at `M = 500`, the top 10% of clusters hold `21.4%` of tracks vs. `4.3%` for the bottom 10%, a **`5.0×`** imbalance).
+- This yields a testable hypothesis for downstream `PairwiseGP` benchmarks: density weighting in DW-EIVR should show its strongest contrast against unweighted criteria at narrower lengthscales (`ell = 0.45`, where $\bar{k}$ varies `3.05×` and $K$ is better conditioned) and diminish as `ell` increases (`0.70` → `1.39×`, `1.00` → `1.16×`).
+- These geometry checks do **not** by themselves prove DW-EIVR outperforms BALD or EUBO; empirical comparison is deferred to closed-loop `PairwiseGP` evaluation.
